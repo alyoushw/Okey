@@ -86,6 +86,10 @@ fun SettingsScreen(
         SettingToggleRow("لمس المؤقّت للانتقال للاعب التالي", currentSettings.tapToAdvance) {
             onSettingsChanged(currentSettings.copy(tapToAdvance = it))
         }
+        HorizontalDivider()
+        Text("التحديثات", style = MaterialTheme.typography.titleMedium)
+        com.example.update.CheckForUpdatesRow()
+        HorizontalDivider()
         Text("المظهر", style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("SYSTEM" to "تلقائي", "LIGHT" to "فاتح", "DARK" to "داكن").forEach { (mode, title) ->
