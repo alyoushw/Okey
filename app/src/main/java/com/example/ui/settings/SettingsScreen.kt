@@ -65,6 +65,10 @@ fun SettingsScreen(
             SettingToggleRow("نطق اسم اللاعب", currentSettings.voiceAnnouncePlayer) {
                 onSettingsChanged(currentSettings.copy(voiceAnnouncePlayer = it))
             }
+            SettingToggleRow("نطق النشرة بعد تسجيل كل جولة", currentSettings.autoAnnounceStandings,
+                tag = "auto_announce_toggle") {
+                onSettingsChanged(currentSettings.copy(autoAnnounceStandings = it))
+            }
             SettingToggleRow("تنبيه آخر عشر ثوانٍ", currentSettings.warningSoundEnabled) {
                 onSettingsChanged(currentSettings.copy(warningSoundEnabled = it))
             }

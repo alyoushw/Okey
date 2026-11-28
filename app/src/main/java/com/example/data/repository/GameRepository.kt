@@ -134,6 +134,7 @@ data class SettingsState(
     val voiceCountdownEnabled: Boolean = true,
     val masterVolume: Float = 1.0f,
     val muteAll: Boolean = false,
+    val autoAnnounceStandings: Boolean = true, // speak the standings right after a round is recorded
     val victoryMusic: String = "beat_zaffa" // id in assets/victory_music, "short_tune" or "none"
 )
 
@@ -177,6 +178,7 @@ object SettingsRepository {
             voiceCountdownEnabled = p.getBoolean("voice_countdown_enabled", true),
             masterVolume = p.getFloat("master_volume", 1.0f),
             muteAll = p.getBoolean("mute_all", false),
+            autoAnnounceStandings = p.getBoolean("auto_announce_standings", true),
             victoryMusic = p.getString("victory_music", "beat_zaffa") ?: "beat_zaffa"
         )
     }
@@ -217,6 +219,7 @@ object SettingsRepository {
             ?.putFloat("master_volume", settings.masterVolume)
             ?.putBoolean("mute_all", settings.muteAll)
             ?.putString("victory_music", settings.victoryMusic)
+            ?.putBoolean("auto_announce_standings", settings.autoAnnounceStandings)
             ?.commit() // Synchronous persistence guarantee
     }
 
