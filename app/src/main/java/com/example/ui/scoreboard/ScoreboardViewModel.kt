@@ -28,7 +28,8 @@ data class ScoreboardUiState(
     val finalResults: List<PlayerResult> = emptyList(),
     val recentPlayerNames: List<String> = emptyList(),
     val isSaving: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isAnnouncing: Boolean = false
 ) {
     val currentRoundNumber: Int
         get() = rounds.size + 1
@@ -57,6 +58,31 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         kotlinx.coroutines.channels.Channel.UNLIMITED
     )
     private val nameJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
+
+    /** Speaks the standings: best first, numbers as words. Cached per exact text, so a repeat costs nothing. */
+    fun announceStandings() {
+        val state = _uiState.value
+        if (state.isAnnouncing || state.players.isEmpty()) return
+        val text = com.example.audio.StandingsAnnouncement.build(state.players, state.scoringRule, state.rounds.size)
+        val service = speechManager.elevenLabsService
+        val voice = service.getConfigManager().getSettings()
+        val volume = repository.getSettings().masterVolume
+        val play = { file: java.io.File ->
+            speechManager.recorderHelper.playAudio(file.absolutePath, volume) {
+                _uiState.update { it.copy(isAnnouncing = false) }
+            }
+        }
+        _uiState.update { it.copy(isAnnouncing = true) }
+        service.getCachedFile(text, voice)?.let { play(it); return }
+        viewModelScope.launch {
+            val result = service.generateSpeech(text, voice)
+            val file = result.getOrNull()
+            if (file != null) play(file)
+            else _uiState.update {
+                it.copy(isAnnouncing = false, errorMessage = "تعذّر تجهيز النشرة. تأكد من الإنترنت وحاول مرة ثانية.")
+            }
+        }
+    }
 
     fun clearError() { _uiState.update { it.copy(errorMessage = null) } }
 
