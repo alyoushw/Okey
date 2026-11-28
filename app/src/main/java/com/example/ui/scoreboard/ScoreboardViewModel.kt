@@ -242,6 +242,7 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         hapticUtil.vibrateTick(settings.hapticEnabled)
 
         persistState(updatedPlayers, currentRounds, _uiState.value.scoringRule, false)
+        if (settings.autoAnnounceStandings && settings.soundEnabled && !settings.muteAll) announceStandings()
     }
 
     fun editRound(roundNumber: Int, updatedScores: Map<Int, Int>) {
