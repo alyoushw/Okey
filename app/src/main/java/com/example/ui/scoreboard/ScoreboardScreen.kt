@@ -34,6 +34,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,7 +73,7 @@ fun ScoreboardScreen(
     uiState.errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::clearError,
-            title = { Text("تعذّر الحفظ") },
+            title = { Text("تنبيه") },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = viewModel::clearError) { Text("حسنًا") } }
         )
@@ -146,6 +147,20 @@ fun ScoreboardScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Speak the standings ("النشرة")
+                    if (uiState.rounds.isNotEmpty()) {
+                        IconButton(
+                            onClick = { viewModel.announceStandings() },
+                            enabled = !uiState.isAnnouncing,
+                            modifier = Modifier.testTag("announce_button")
+                        ) {
+                            if (uiState.isAnnouncing) {
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.Campaign, contentDescription = "نطق النشرة")
+                            }
+                        }
+                    }
                     // Undo last round button
                     if (uiState.rounds.isNotEmpty()) {
                         IconButton(
