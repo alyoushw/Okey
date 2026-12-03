@@ -1,6 +1,9 @@
 package com.example.ui.scoreboard
 
 import androidx.compose.foundation.clickable
+import com.example.data.model.Player
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,12 +73,38 @@ fun ScoreboardScreen(
     var showNewRoundDialog by remember { mutableStateOf(false) }
     var editingRound by remember { mutableStateOf<RoundEntry?>(null) }
     var showEndGameConfirmation by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<Player?>(null) }
     uiState.errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::clearError,
             title = { Text("تنبيه") },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = viewModel::clearError) { Text("حسنًا") } }
+        )
+    }
+
+    renaming?.let { player ->
+        var text by remember(player.id) { mutableStateOf(player.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("تعديل اسم اللاعب") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(30) },
+                    singleLine = true,
+                    label = { Text("الاسم") },
+                    modifier = Modifier.fillMaxWidth().testTag("rename_field")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = text.isNotBlank(),
+                    onClick = { viewModel.renamePlayer(player.id, text); renaming = null },
+                    modifier = Modifier.testTag("rename_save")
+                ) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("إلغاء") } }
         )
     }
 
@@ -220,6 +249,9 @@ fun ScoreboardScreen(
                         Column(
                             modifier = Modifier
                                 .width(columnWidth)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !uiState.isGameFinished) { renaming = player }
+                                .testTag("player_header_${player.id}")
                                 .padding(horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {

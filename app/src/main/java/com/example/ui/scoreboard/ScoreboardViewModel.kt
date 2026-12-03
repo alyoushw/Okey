@@ -409,6 +409,20 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Renames a player mid-game; scores stay with the same player. Prepares the new name's voice. */
+    fun renamePlayer(playerId: Int, newName: String) {
+        val clean = newName.trim().take(30)
+        val state = _uiState.value
+        if (clean.isEmpty() || state.isGameFinished) return
+        if (state.players.none { it.id == playerId && it.name != clean }) return
+        val updated = state.players.map { if (it.id == playerId) it.copy(name = clean, phoneticName = "") else it }
+        _uiState.update { it.copy(players = updated) }
+        com.example.data.repository.GameSessionManager.setPlayers(updated, resetTurnToFirst = false)
+        repository.saveLastPlayerNames(updated.map { it.name })
+        persistState(updated, state.rounds, state.scoringRule, false)
+        preparePlayerNames(listOf(clean))
+    }
+
     private fun calculatePlayerTotals(players: List<Player>, rounds: List<RoundEntry>): List<Player> {
         return players.map { player ->
             val sum = rounds.sumOf { r -> r.scores[player.id] ?: 0 }
