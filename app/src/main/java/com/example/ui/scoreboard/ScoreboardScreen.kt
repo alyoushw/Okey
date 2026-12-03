@@ -1,6 +1,9 @@
 package com.example.ui.scoreboard
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import com.example.data.model.Player
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.OutlinedTextField
@@ -64,6 +67,7 @@ import com.example.data.model.RoundEntry
 import com.example.ui.components.PlayerAvatarBadge
 
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScoreboardScreen(
     viewModel: ScoreboardViewModel,
@@ -85,22 +89,45 @@ fun ScoreboardScreen(
 
     renaming?.let { player ->
         var text by remember(player.id) { mutableStateOf(player.name) }
+        var color by remember(player.id) { mutableStateOf(player.colorHex) }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("تعديل اسم اللاعب") },
+            title = { Text("تعديل اللاعب") },
             text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.take(30) },
-                    singleLine = true,
-                    label = { Text("الاسم") },
-                    modifier = Modifier.fillMaxWidth().testTag("rename_field")
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(30) },
+                        singleLine = true,
+                        label = { Text("الاسم") },
+                        modifier = Modifier.fillMaxWidth().testTag("rename_field")
+                    )
+                    Text("اللون", fontWeight = FontWeight.Bold)
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OkeyColorChoices.forEach { choice ->
+                            val selected = color == choice
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape)
+                                    .background(Color(choice), CircleShape)
+                                    .border(
+                                        if (selected) 4.dp else 1.dp,
+                                        if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                        CircleShape
+                                    )
+                                    .clickable { color = choice }
+                                    .testTag("edit_color_${choice.toString(16)}")
+                            )
+                        }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     enabled = text.isNotBlank(),
-                    onClick = { viewModel.renamePlayer(player.id, text); renaming = null },
+                    onClick = { viewModel.editPlayer(player.id, text, color); renaming = null },
                     modifier = Modifier.testTag("rename_save")
                 ) { Text("حفظ") }
             },
