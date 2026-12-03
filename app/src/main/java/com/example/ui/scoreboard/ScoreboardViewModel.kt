@@ -409,6 +409,24 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Changes a player's name and/or colour mid-game; scores stay with the same player. Prepares the new name's voice. */
+    fun editPlayer(playerId: Int, newName: String, newColor: Long) {
+        val clean = newName.trim().take(30)
+        val state = _uiState.value
+        if (clean.isEmpty() || state.isGameFinished) return
+        val current = state.players.firstOrNull { it.id == playerId } ?: return
+        if (current.name == clean && current.colorHex == newColor) return
+        val updated = state.players.map {
+            if (it.id != playerId) it
+            else it.copy(name = clean, colorHex = newColor, phoneticName = if (it.name == clean) it.phoneticName else "")
+        }
+        _uiState.update { it.copy(players = updated) }
+        com.example.data.repository.GameSessionManager.setPlayers(updated, resetTurnToFirst = false)
+        repository.saveLastPlayerNames(updated.map { it.name })
+        persistState(updated, state.rounds, state.scoringRule, false)
+        if (current.name != clean) preparePlayerNames(listOf(clean))
+    }
+
     private fun calculatePlayerTotals(players: List<Player>, rounds: List<RoundEntry>): List<Player> {
         return players.map { player ->
             val sum = rounds.sumOf { r -> r.scores[player.id] ?: 0 }
