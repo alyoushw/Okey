@@ -46,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +79,8 @@ fun ScoreInputDialog(
     var selectedPlayerIndex by remember { mutableIntStateOf(0) }
     val currentPlayer = players.getOrElse(selectedPlayerIndex) { players.first() }
     val currentInput = scoresMap[currentPlayer.id] ?: "0"
+    val currentValue = ScoreCalculator.evaluate(currentInput)
+    val hasOperation = ScoreCalculator.hasOperation(currentInput)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -109,8 +113,7 @@ fun ScoreInputDialog(
                 Button(
                     onClick = {
                         val parsed = players.associate { p ->
-                            val text = scoresMap[p.id] ?: "0"
-                            p.id to (text.toIntOrNull() ?: 0)
+                            p.id to ScoreCalculator.evaluate(scoresMap[p.id] ?: "0")
                         }
                         onSaveScores(parsed)
                     },
@@ -132,7 +135,7 @@ fun ScoreInputDialog(
             ) {
                 itemsIndexed(players) { idx, p ->
                     val isSelected = idx == selectedPlayerIndex
-                    val scoreText = scoresMap[p.id] ?: "0"
+                    val scoreText = ScoreCalculator.evaluate(scoresMap[p.id] ?: "0").toString()
 
                     Card(
                         modifier = Modifier
@@ -192,7 +195,7 @@ fun ScoreInputDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        val totalWithRound = currentPlayer.totalScore + (currentInput.toIntOrNull() ?: 0)
+                        val totalWithRound = currentPlayer.totalScore + currentValue
                         Text(
                             text = "المجموع المتوقع: $totalWithRound",
                             style = MaterialTheme.typography.labelSmall,
@@ -200,14 +203,47 @@ fun ScoreInputDialog(
                         )
                     }
 
-                    Text(
-                        text = currentInput,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 12.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        val shown = ScoreCalculator.display(currentInput)
+                        Text(
+                            text = shown,
+                            fontSize = when {
+                                shown.length > 22 -> 18.sp
+                                shown.length > 12 -> 24.sp
+                                else -> 36.sp
+                            },
+                            fontWeight = FontWeight.Black,
+                            color = if (hasOperation) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface,
+                            style = TextStyle(textDirection = TextDirection.Ltr),
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.testTag("calc_expression")
+                        )
+                        if (hasOperation) {
+                            Text(
+                                text = "= $currentValue",
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.primary,
+                                style = TextStyle(textDirection = TextDirection.Ltr),
+                                modifier = Modifier.testTag("calc_result")
+                            )
+                        }
+                    }
                 }
             }
+
+            Text(
+                text = "اجمع الأحجار بزر + والنتيجة تنحسب لحالها",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -217,10 +253,10 @@ fun ScoreInputDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val keys = listOf(
-                    listOf("1", "2", "3"),
-                    listOf("4", "5", "6"),
-                    listOf("7", "8", "9"),
-                    listOf("+/-", "0", "CLEAR")
+                    listOf("1", "2", "3", "BACK"),
+                    listOf("4", "5", "6", "-"),
+                    listOf("7", "8", "9", "+"),
+                    listOf("C", "0", "=")
                 )
 
                 for (row in keys) {
@@ -231,26 +267,24 @@ fun ScoreInputDialog(
                         for (key in row) {
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .weight(if (key == "=") 2f else 1f)
                                     .height(52.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
                                         when (key) {
-                                            "CLEAR" -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                                            "+/-" -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                                            "BACK", "C" -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                            "+", "-" -> MaterialTheme.colorScheme.secondaryContainer
+                                            "=" -> MaterialTheme.colorScheme.primaryContainer
                                             else -> MaterialTheme.colorScheme.surfaceVariant
                                         }
                                     )
                                     .clickable {
-                                        handleKeypadPress(
-                                            key = key,
-                                            currentText = currentInput,
-                                            onUpdate = { scoresMap[currentPlayer.id] = it }
-                                        )
-                                    },
+                                        scoresMap[currentPlayer.id] = ScoreCalculator.press(currentInput, key)
+                                    }
+                                    .testTag("calc_key_$key"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (key == "CLEAR") {
+                                if (key == "BACK") {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Backspace,
                                         contentDescription = "حذف",
@@ -258,8 +292,12 @@ fun ScoreInputDialog(
                                     )
                                 } else {
                                     Text(
-                                        text = key,
-                                        fontSize = 20.sp,
+                                        text = when (key) {
+                                            "-" -> "−"
+                                            "C" -> "مسح"
+                                            else -> key
+                                        },
+                                        fontSize = if (key == "C") 16.sp else if (key in listOf("+", "-", "=")) 26.sp else 20.sp,
                                         fontWeight = FontWeight.Bold,
                                         textAlign = TextAlign.Center
                                     )
@@ -299,39 +337,6 @@ fun ScoreInputDialog(
                         Text("اللاعب التالي", fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-        }
-    }
-}
-
-private fun handleKeypadPress(key: String, currentText: String, onUpdate: (String) -> Unit) {
-    when (key) {
-        "+/-" -> {
-            if (currentText.startsWith("-")) {
-                onUpdate(currentText.removePrefix("-").ifEmpty { "0" })
-            } else {
-                if (currentText != "0") {
-                    onUpdate("-$currentText")
-                } else {
-                    onUpdate("-")
-                }
-            }
-        }
-        "CLEAR" -> {
-            if (currentText.length > 1) {
-                val next = currentText.dropLast(1)
-                onUpdate(if (next == "-") "0" else next)
-            } else {
-                onUpdate("0")
-            }
-        }
-        else -> { // Numbers 0-9
-            if (currentText == "0" || currentText.isEmpty()) {
-                onUpdate(key)
-            } else if (currentText == "-") {
-                onUpdate("-$key")
-            } else if (currentText.length < 5) {
-                onUpdate(currentText + key)
             }
         }
     }
