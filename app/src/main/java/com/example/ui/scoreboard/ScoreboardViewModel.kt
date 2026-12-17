@@ -75,12 +75,40 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.update { it.copy(isAnnouncing = true) }
         service.getCachedFile(text, voice)?.let { play(it); return }
         viewModelScope.launch {
-            val result = service.generateSpeech(text, voice)
+            var result = service.generateSpeech(text, voice)
+            // A busy server or a dropped connection usually works on a second try.
+            repeat(2) {
+                val error = result.exceptionOrNull()?.message ?: return@repeat
+                if (!isWorthRetrying(error)) return@repeat
+                kotlinx.coroutines.delay(2000L * (it + 1))
+                result = service.generateSpeech(text, voice)
+            }
             val file = result.getOrNull()
             if (file != null) play(file)
             else _uiState.update {
-                it.copy(isAnnouncing = false, errorMessage = "تعذّر تجهيز النشرة. تأكد من الإنترنت وحاول مرة ثانية.")
+                it.copy(isAnnouncing = false, errorMessage = standingsErrorMessage(result.exceptionOrNull()?.message))
             }
+        }
+    }
+
+    private fun isWorthRetrying(error: String): Boolean {
+        val e = error.lowercase()
+        if ("quota" in e || "رمز 401" in e || "رمز 400" in e || "رمز 402" in e || "المفتاح" in e) return false
+        return true
+    }
+
+    private fun standingsErrorMessage(error: String?): String {
+        val e = error.orEmpty().lowercase()
+        return when {
+            "quota" in e || "credits" in e || "رمز 402" in e ->
+                "تعذّر تجهيز النشرة: خلص رصيد الأصوات في ElevenLabs لهذا الشهر."
+            "رمز 401" in e || "المفتاح" in e ->
+                "تعذّر تجهيز النشرة: مفتاح ElevenLabs مرفوض."
+            "رمز 429" in e || "busy" in e || "concurrent" in e ->
+                "تعذّر تجهيز النشرة: خادم الأصوات مشغول، حاول بعد شوي."
+            "الشبكة" in e || "timeout" in e ->
+                "تعذّر تجهيز النشرة: الاتصال ضعيف، حاول مرة ثانية."
+            else -> "تعذّر تجهيز النشرة. حاول مرة ثانية." + (error?.let { "\n($it)" } ?: "")
         }
     }
 
