@@ -135,6 +135,7 @@ data class SettingsState(
     val masterVolume: Float = 1.0f,
     val muteAll: Boolean = false,
     val autoAnnounceStandings: Boolean = true, // speak the standings right after a round is recorded
+    val phoneVoiceFallback: Boolean = true, // use the phone's own voice when ElevenLabs cannot speak
     val victoryMusic: String = "beat_zaffa" // id in assets/victory_music, "short_tune" or "none"
 )
 
@@ -179,6 +180,7 @@ object SettingsRepository {
             masterVolume = p.getFloat("master_volume", 1.0f),
             muteAll = p.getBoolean("mute_all", false),
             autoAnnounceStandings = p.getBoolean("auto_announce_standings", true),
+            phoneVoiceFallback = p.getBoolean("phone_voice_fallback", true),
             victoryMusic = p.getString("victory_music", "beat_zaffa") ?: "beat_zaffa"
         )
     }
@@ -220,6 +222,7 @@ object SettingsRepository {
             ?.putBoolean("mute_all", settings.muteAll)
             ?.putString("victory_music", settings.victoryMusic)
             ?.putBoolean("auto_announce_standings", settings.autoAnnounceStandings)
+            ?.putBoolean("phone_voice_fallback", settings.phoneVoiceFallback)
             ?.commit() // Synchronous persistence guarantee
     }
 
