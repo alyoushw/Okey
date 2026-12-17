@@ -69,6 +69,11 @@ fun SettingsScreen(
                 tag = "auto_announce_toggle") {
                 onSettingsChanged(currentSettings.copy(autoAnnounceStandings = it))
             }
+            SettingToggleRow("صوت الجوال للنشرة إذا خلص رصيد الأصوات", currentSettings.phoneVoiceFallback,
+                tag = "phone_voice_toggle") {
+                onSettingsChanged(currentSettings.copy(phoneVoiceFallback = it))
+            }
+            if (currentSettings.phoneVoiceFallback) PhoneVoicePreview()
             SettingToggleRow("تنبيه آخر عشر ثوانٍ", currentSettings.warningSoundEnabled) {
                 onSettingsChanged(currentSettings.copy(warningSoundEnabled = it))
             }
@@ -113,6 +118,25 @@ private fun SettingToggleRow(title: String, checked: Boolean, tag: String = "", 
         Text(title, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
     }
+}
+
+/** Lets the owner hear the phone's own voice before relying on it. */
+@Composable
+private fun PhoneVoicePreview() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) { onDispose { com.example.audio.PhoneVoice.stop() } }
+    OutlinedButton(
+        onClick = {
+            status = "جاري التشغيل…"
+            com.example.audio.PhoneVoice.speak(
+                context,
+                "نشرة النقاط بعد الجولة الثانية. الأول حسين، عشرين نقطة. الثاني محمد، أربعين نقطة."
+            ) { spoken -> status = if (spoken) null else "صوت الجوال العربي غير متوفر. ثبّت اللغة العربية من إعدادات تحويل النص إلى كلام في الجوال." }
+        },
+        modifier = Modifier.fillMaxWidth().testTag("phone_voice_preview")
+    ) { Text("جرّب صوت الجوال") }
+    status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
 /** One row in settings; tapping it opens the list of victory music with a description and a preview. */

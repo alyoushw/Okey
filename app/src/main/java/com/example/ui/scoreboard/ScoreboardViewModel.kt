@@ -75,7 +75,9 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.update { it.copy(isAnnouncing = true) }
         service.getCachedFile(text, voice)?.let { play(it); return }
         viewModelScope.launch {
-            var result = service.generateSpeech(text, voice)
+            // Once the credits are known to be used up, go straight to the phone voice this session.
+            var result = if (outOfCredits && repository.getSettings().phoneVoiceFallback)
+                Result.failure(Exception("quota")) else service.generateSpeech(text, voice)
             // A busy server or a dropped connection usually works on a second try.
             repeat(2) {
                 val error = result.exceptionOrNull()?.message ?: return@repeat
@@ -84,12 +86,24 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
                 result = service.generateSpeech(text, voice)
             }
             val file = result.getOrNull()
-            if (file != null) play(file)
-            else _uiState.update {
-                it.copy(isAnnouncing = false, errorMessage = standingsErrorMessage(result.exceptionOrNull()?.message))
+            if (file != null) { play(file); return@launch }
+            val error = result.exceptionOrNull()?.message.orEmpty().lowercase()
+            if ("quota" in error || "credits" in error) outOfCredits = true
+            val reason = standingsErrorMessage(result.exceptionOrNull()?.message)
+            if (!repository.getSettings().phoneVoiceFallback) {
+                _uiState.update { it.copy(isAnnouncing = false, errorMessage = reason) }
+                return@launch
+            }
+            com.example.audio.PhoneVoice.speak(getApplication(), text, volume) { spoken ->
+                _uiState.update {
+                    if (spoken) it.copy(isAnnouncing = false)
+                    else it.copy(isAnnouncing = false, errorMessage = "$reason\nوصوت الجوال العربي غير متوفر في هذا الجهاز.")
+                }
             }
         }
     }
+
+    private var outOfCredits = false
 
     private fun isWorthRetrying(error: String): Boolean {
         val e = error.lowercase()
@@ -480,6 +494,7 @@ class ScoreboardViewModel(application: Application) : AndroidViewModel(applicati
         nameJobs.values.forEach { it.cancel() }
         pendingWrites.close()
         speechManager.shutdown()
+        com.example.audio.PhoneVoice.stop()
         soundPlayer.release()
     }
 }
